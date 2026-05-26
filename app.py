@@ -78,14 +78,11 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-from pathlib import Path
-
 BASE_DIR = Path(__file__).resolve().parent
 
 # ============================
 # RUTAS RELATIVAS DEL PROYECTO
 # ============================
-
 RUTA_EXCEL_MORTALIDAD = (
     BASE_DIR
     / "Demografia"
@@ -99,6 +96,17 @@ RUTA_EXCEL_FECUNDIDAD = (
     / "Fecundidad"
     / "Actividad I_Fecundidad_Cundinamarca_Lina_Maria_Galvis_Barragan.xlsx"
 )
+
+RUTA_CSV_MIGRACION = (
+    BASE_DIR
+    / "Demografia"
+    / "Migracion"
+    / "cundinamarca_poblacion_area_2024_dane.csv"
+)
+
+RUTAS_ALTERNAS = [RUTA_EXCEL_MORTALIDAD]
+RUTAS_ALTERNAS_FECUNDIDAD = [RUTA_EXCEL_FECUNDIDAD]
+RUTAS_ALTERNAS_MIGRACION = [RUTA_CSV_MIGRACION]
 
 # ============================================================
 # FUNCIONES AUXILIARES
@@ -175,16 +183,25 @@ def formatear_porcentaje(x):
     return f"{float(x) * 100:.2f}%"
 
 
-def resolver_ruta(ruta: Path, nombre_modulo: str) -> str:
-    if ruta.exists():
-        return str(ruta)
+def archivo_disponible() -> str | None:
+    for ruta in RUTAS_ALTERNAS:
+        if ruta and Path(ruta).exists():
+            return ruta
+    return None
 
-    st.error(
-        f"No se encontró el archivo de {nombre_modulo}. "
-        f"Verifica que esté en la ruta esperada dentro del proyecto."
-    )
-    st.code(str(ruta))
-    st.stop()
+
+def archivo_disponible_fecundidad() -> str | None:
+    for ruta in RUTAS_ALTERNAS_FECUNDIDAD:
+        if ruta and Path(ruta).exists():
+            return ruta
+    return None
+
+
+def archivo_disponible_migracion() -> str | None:
+    for ruta in RUTAS_ALTERNAS_MIGRACION:
+        if ruta and Path(ruta).exists():
+            return ruta
+    return None
 
 
 def limpiar_tabla_para_mostrar(df: pd.DataFrame) -> pd.DataFrame:
@@ -817,16 +834,54 @@ def chart_area_barras(df: pd.DataFrame, x: str, y: str, title: str, tooltip=None
     )
     st.altair_chart(chart, use_container_width=True)
 
+
+@st.cache_data(show_spinner=False)
+def cargar_migracion_cundinamarca(path: str) -> pd.DataFrame:
+    """Carga la base de distribución poblacional 2024 por área municipal.
+
+    Esta base resume las proyecciones oficiales del DANE para Cundinamarca 2024,
+    separando población en cabecera municipal y centros poblados/rural disperso.
+    """
+    df = pd.read_csv(path)
+    columnas_numericas = [
+        "Cabecera", "Rural", "Total", "Pct_cabecera", "Pct_rural",
+        "Total_2023", "Cambio_2023_2024", "Crecimiento_pct_2023_2024"
+    ]
+    for col in columnas_numericas:
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+    return df
+
+
+def preparar_resumen_migracion(df_mig: pd.DataFrame) -> dict:
+    if df_mig.empty:
+        return {}
+    total = df_mig["Total"].sum()
+    cabecera = df_mig["Cabecera"].sum()
+    rural = df_mig["Rural"].sum()
+    municipios_urbanos = int((df_mig["Pct_cabecera"] >= 0.5).sum())
+    municipios_rurales = int((df_mig["Pct_rural"] > 0.5).sum())
+    return {
+        "total": total,
+        "cabecera": cabecera,
+        "rural": rural,
+        "pct_cabecera": cabecera / total if total else np.nan,
+        "pct_rural": rural / total if total else np.nan,
+        "municipios_urbanos": municipios_urbanos,
+        "municipios_rurales": municipios_rurales,
+    }
+
 # ============================================================
 # EJECUCIÓN PRINCIPAL
 # ============================================================
 st.title("📊 Dashboard demográfico de Cundinamarca – 2024")
 st.caption("Presentado por: Lina Maria Galvis Barragan")
 
-ruta_excel = resolver_ruta(RUTA_EXCEL_MORTALIDAD, "mortalidad")
-ruta_excel_fecundidad = resolver_ruta(RUTA_EXCEL_FECUNDIDAD, "fecundidad")
+ruta_excel = archivo_disponible()
+ruta_excel_fecundidad = archivo_disponible_fecundidad()
+ruta_csv_migracion = archivo_disponible_migracion()
 
-tab_mortalidad, tab_fecundidad = st.tabs(["⚰️ Mortalidad", "👶 Fecundidad"])
+tab_mortalidad, tab_fecundidad, tab_migracion = st.tabs(["⚰️ Mortalidad", "👶 Fecundidad", "🧭 Migración y distribución"])
 
 with tab_mortalidad:
     st.header("⚰️ Mortalidad en Cundinamarca – 2024")
@@ -864,6 +919,7 @@ with tab_mortalidad:
             "👶 Mortalidad infantil y niñez",
             "🩺 Causas de muerte",
             "📋 Tabla de vida",
+            "📄 Hojas originales del Excel",
         ])
         # ------------------------------------------------------------
         # INICIO
@@ -903,6 +959,7 @@ with tab_mortalidad:
             - **Mortalidad infantil y niñez:** resume las defunciones en menores de un año, mortalidad neonatal, postneonatal y niñez.
             - **Causas de muerte:** presenta las principales causas generales y por grupos de edad.
             - **Tabla de vida:** muestra supervivencia, defunciones de la tabla y esperanza de vida.
+            - **Hojas originales del Excel:** permite revisar todas las hojas del archivo sin modificar los datos.
             """)
 
         # ------------------------------------------------------------
@@ -1508,6 +1565,26 @@ with tab_mortalidad:
                     "Esto indica que la mayor concentración de la mortalidad ocurre en la vejez, que es el patrón esperado en poblaciones con mortalidad relativamente baja."
                 )
 
+        # ------------------------------------------------------------
+        # HOJAS ORIGINALES
+        # ------------------------------------------------------------
+        with tabs[6]:
+            st.header("📄 Hojas originales del Excel")
+            st.markdown("""
+            Esta sección permite revisar todas las hojas del archivo original dentro del tablero. No se modifica ningún dato;
+            solo se presenta la información cargada desde el Excel.
+            """)
+
+            nombres_hojas = list(hojas.keys())
+            tabs_hojas = st.tabs(nombres_hojas)
+            for tab, nombre in zip(tabs_hojas, nombres_hojas):
+                with tab:
+                    st.subheader(nombre)
+                    df_original = limpiar_tabla_para_mostrar(hojas[nombre])
+                    st.dataframe(df_original, use_container_width=True, hide_index=True)
+
+
+
 with tab_fecundidad:
     st.header("👶 Fecundidad en Cundinamarca – 2024")
 
@@ -1541,13 +1618,14 @@ with tab_fecundidad:
         tbr = valor_indicador(indicadores_fec, "Tasa Bruta de Reproductividad")
         tnr_total = valor_indicador(indicadores_fec, "Tasa Neta")
 
-        subf1, subf2, subf3, subf4, subf5, subf6 = st.tabs([
+        subf1, subf2, subf3, subf4, subf5, subf6, subf7 = st.tabs([
             "🏠 Resumen",
             "📘 Fórmulas",
             "📊 Nacimientos y población",
             "📈 TEF por edad",
             "🧮 Indicadores sintéticos",
             "👩 Reproducción y tabla de vida",
+            "📄 Hojas originales",
         ])
 
         with subf1:
@@ -1885,3 +1963,245 @@ with tab_fecundidad:
                     title="Esperanza de vida femenina restante ex",
                     tooltip=["Edad", alt.Tooltip("ex:Q", format=".2f")]
                 )
+
+        with subf7:
+            st.subheader("Hojas originales del Excel de fecundidad")
+            st.markdown("Esta sección permite revisar las hojas originales del archivo de fecundidad sin modificar los datos.")
+
+            nombres_hojas_fec = list(hojas_fec.keys())
+            tabs_hojas_fec = st.tabs(nombres_hojas_fec)
+            for tab, nombre in zip(tabs_hojas_fec, nombres_hojas_fec):
+                with tab:
+                    st.subheader(nombre)
+                    df_original = limpiar_tabla_para_mostrar(hojas_fec[nombre])
+                    st.dataframe(df_original, use_container_width=True, hide_index=True)
+
+
+# ============================================================
+# MIGRACIÓN Y DISTRIBUCIÓN POBLACIONAL
+# ============================================================
+with tab_migracion:
+    st.header("🧭 Migración y distribución poblacional de Cundinamarca – 2024")
+
+    if ruta_csv_migracion is None:
+        st.error(
+            "No se encontró el archivo de distribución poblacional 2024. "
+            "Ubica `cundinamarca_poblacion_area_2024_dane.csv` en la carpeta Demografia/Migracion."
+        )
+        mig = pd.DataFrame(columns=[
+            "MPIO", "DPMP", "AÑO", "Cabecera", "Rural", "Total", "Pct_cabecera", "Pct_rural",
+            "Clasificacion", "Total_2023", "Cambio_2023_2024", "Crecimiento_pct_2023_2024"
+        ])
+        resumen_mig = {}
+    else:
+        mig = cargar_migracion_cundinamarca(ruta_csv_migracion)
+        resumen_mig = preparar_resumen_migracion(mig)
+
+    st.info(
+        "Nota metodológica: para 2024 no se usa una matriz observada de flujos migratorios origen-destino. "
+        "Esta sección utiliza proyecciones oficiales del DANE por municipio y área geográfica para analizar "
+        "la distribución territorial de la población. La variación 2023-2024 se interpreta como cambio poblacional, "
+        "no como migración neta pura."
+    )
+
+    subm1, subm2, subm3, subm4 = st.tabs([
+        "📘 Conceptos y fórmulas",
+        "🏙️ Urbano y rural",
+        "🏘️ Municipios",
+        "📈 Cambio poblacional"
+    ])
+
+    with subm1:
+        st.subheader("Marco conceptual")
+
+        bloque_formula(
+            titulo="Distribución poblacional por área",
+            formula_latex=r"\%\ Urbano = \frac{P_{cabecera}}{P_{total}} \times 100",
+            explicacion=(
+                "Este indicador muestra qué parte de la población vive en la cabecera municipal. "
+                "En el DANE, la cabecera se asocia con el área urbana del municipio."
+            ),
+            elementos=[
+                r"$P_{cabecera}$: población residente en la cabecera municipal.",
+                r"$P_{total}$: población total del municipio o departamento.",
+                r"$100$: permite expresar el resultado como porcentaje."
+            ],
+            interpretacion=(
+                "Si el porcentaje urbano supera el 50%, el municipio se clasifica como mayormente urbano. "
+                "Si el porcentaje rural supera el 50%, se interpreta como mayormente rural."
+            )
+        )
+
+        bloque_formula(
+            titulo="Distribución rural",
+            formula_latex=r"\%\ Rural = \frac{P_{rural}}{P_{total}} \times 100",
+            explicacion=(
+                "Este indicador mide la participación de la población ubicada en centros poblados y rural disperso. "
+                "Permite identificar qué municipios mantienen un perfil más rural."
+            ),
+            elementos=[
+                r"$P_{rural}$: población en centros poblados y rural disperso.",
+                r"$P_{total}$: población total del municipio o departamento.",
+                r"$100$: expresa el resultado en porcentaje."
+            ],
+            interpretacion=(
+                "Un porcentaje rural alto indica mayor dispersión territorial y posibles retos de acceso a servicios, "
+                "salud, educación, transporte e infraestructura."
+            )
+        )
+
+        bloque_formula(
+            titulo="Cambio poblacional 2023-2024",
+            formula_latex=r"\Delta P = P_{2024} - P_{2023}",
+            explicacion=(
+                "Este cálculo muestra cuánto cambió la población entre 2023 y 2024 según las proyecciones. "
+                "No debe leerse como migración neta pura, porque el cambio poblacional también depende de nacimientos y defunciones."
+            ),
+            elementos=[
+                r"$P_{2024}$: población proyectada para 2024.",
+                r"$P_{2023}$: población proyectada para 2023.",
+                r"$\Delta P$: cambio absoluto de población entre ambos años."
+            ],
+            interpretacion=(
+                "Un valor positivo indica aumento poblacional y un valor negativo indica reducción. "
+                "En un contexto metropolitano, los aumentos suelen asociarse con expansión urbana, atracción residencial y crecimiento de municipios cercanos a Bogotá."
+            )
+        )
+
+        caja_exposicion(
+            "Interpretación",
+            "La migración es uno de los componentes que modifica el volumen y la distribución de la población. "
+            "Como no se cuenta con una matriz completa de flujos migratorios 2024 para todos los municipios, "
+            "este módulo se enfoca en una lectura territorial: dónde se concentra la población y qué municipios son más urbanos o más rurales."
+        )
+
+    with subm2:
+        st.subheader("Distribución urbana y rural del departamento")
+
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Población total 2024", formatear_entero(resumen_mig.get("total")))
+        c2.metric("Cabecera municipal", formatear_entero(resumen_mig.get("cabecera")), formatear_porcentaje(resumen_mig.get("pct_cabecera")))
+        c3.metric("Centros poblados y rural disperso", formatear_entero(resumen_mig.get("rural")), formatear_porcentaje(resumen_mig.get("pct_rural")))
+        c4.metric("Municipios mayormente rurales", resumen_mig.get("municipios_rurales"), "de 116 municipios")
+
+        resumen_area = pd.DataFrame({
+            "Área": ["Cabecera municipal", "Centros poblados y rural disperso"],
+            "Población": [resumen_mig.get("cabecera"), resumen_mig.get("rural")],
+            "Participación": [resumen_mig.get("pct_cabecera"), resumen_mig.get("pct_rural")]
+        })
+
+        explicacion_tabla(
+            "Esta tabla resume la población de Cundinamarca según área geográfica. Cabecera municipal representa la parte urbana; "
+            "centros poblados y rural disperso representa la población con mayor componente rural."
+        )
+        tabla_estilizada(resumen_area, columnas_porcentaje=["Participación"])
+
+        chart_bar(
+            resumen_area,
+            x="Área",
+            y="Población",
+            title="Distribución poblacional por área – Cundinamarca 2024",
+            tooltip=["Área", alt.Tooltip("Población:Q", format=",.0f"), alt.Tooltip("Participación:Q", format=".2%")]
+        )
+
+        caja_exposicion(
+            "Interpretación",
+            f"Cundinamarca tiene una población proyectada de **{formatear_entero(resumen_mig.get('total'))} habitantes** en 2024. "
+            f"De ese total, **{formatear_porcentaje(resumen_mig.get('pct_cabecera'))}** vive en cabeceras municipales y "
+            f"**{formatear_porcentaje(resumen_mig.get('pct_rural'))}** en centros poblados y rural disperso. "
+            "Esto indica que el departamento es mayoritariamente urbano, aunque conserva una proporción rural importante."
+        )
+
+    with subm3:
+        st.subheader("Distribución por municipio")
+
+        mig_mostrar = mig[[
+            "DPMP", "Cabecera", "Rural", "Total", "Pct_cabecera", "Pct_rural", "Clasificacion"
+        ]].copy()
+
+        explicacion_tabla(
+            "La tabla muestra para cada municipio su población en cabecera, población rural, población total y clasificación según el área predominante."
+        )
+        tabla_estilizada(mig_mostrar, columnas_porcentaje=["Pct_cabecera", "Pct_rural"])
+
+        st.markdown("### Municipios con mayor población total")
+        top_total = mig.sort_values("Total", ascending=False).head(10)
+        chart_bar(
+            top_total,
+            x="Total",
+            y="DPMP",
+            title="Top 10 municipios con mayor población – Cundinamarca 2024",
+            horizontal=True,
+            tooltip=["DPMP", alt.Tooltip("Total:Q", format=",.0f"), alt.Tooltip("Pct_cabecera:Q", format=".2%"), alt.Tooltip("Pct_rural:Q", format=".2%")]
+        )
+
+        st.markdown("### Municipios con mayor proporción rural")
+        top_rural_pct = mig.sort_values("Pct_rural", ascending=False).head(10)
+        chart_bar(
+            top_rural_pct,
+            x="Pct_rural",
+            y="DPMP",
+            title="Top 10 municipios más rurales por proporción – Cundinamarca 2024",
+            horizontal=True,
+            tooltip=["DPMP", alt.Tooltip("Total:Q", format=",.0f"), alt.Tooltip("Pct_rural:Q", format=".2%")]
+        )
+
+        st.markdown("### Municipios con mayor población rural absoluta")
+        top_rural_abs = mig.sort_values("Rural", ascending=False).head(10)
+        chart_bar(
+            top_rural_abs,
+            x="Rural",
+            y="DPMP",
+            title="Top 10 municipios con más población rural absoluta – Cundinamarca 2024",
+            horizontal=True,
+            tooltip=["DPMP", alt.Tooltip("Rural:Q", format=",.0f"), alt.Tooltip("Pct_rural:Q", format=".2%")]
+        )
+
+        caja_exposicion(
+            "Interpretación",
+            "Los municipios con mayor población total se concentran alrededor de los corredores urbanos y metropolitanos. "
+            "Sin embargo, los municipios con mayor porcentaje rural no siempre son los más poblados. Por eso es importante mirar dos cosas: "
+            "la población rural absoluta y la proporción rural dentro de cada municipio."
+        )
+
+    with subm4:
+        st.subheader("Cambio poblacional 2023-2024")
+
+        tabla_cambio = mig[[
+            "DPMP", "Total_2023", "Total", "Cambio_2023_2024", "Crecimiento_pct_2023_2024"
+        ]].copy().rename(columns={"Total": "Total_2024"})
+
+        explicacion_tabla(
+            "Esta tabla compara la población proyectada de 2023 y 2024. El cambio positivo indica aumento poblacional; "
+            "el cambio negativo indica disminución. No equivale directamente a migración neta, porque también intervienen nacimientos y defunciones."
+        )
+        tabla_estilizada(tabla_cambio, columnas_porcentaje=["Crecimiento_pct_2023_2024"])
+
+        st.markdown("### Municipios con mayor aumento absoluto")
+        top_crecen = mig.sort_values("Cambio_2023_2024", ascending=False).head(10)
+        chart_bar(
+            top_crecen,
+            x="Cambio_2023_2024",
+            y="DPMP",
+            title="Top 10 municipios con mayor aumento poblacional 2023-2024",
+            horizontal=True,
+            tooltip=["DPMP", alt.Tooltip("Cambio_2023_2024:Q", format=",.0f"), alt.Tooltip("Crecimiento_pct_2023_2024:Q", format=".2%")]
+        )
+
+        st.markdown("### Municipios con mayor reducción absoluta")
+        top_bajan = mig.sort_values("Cambio_2023_2024", ascending=True).head(10)
+        chart_bar(
+            top_bajan,
+            x="Cambio_2023_2024",
+            y="DPMP",
+            title="Top 10 municipios con reducción poblacional 2023-2024",
+            horizontal=True,
+            tooltip=["DPMP", alt.Tooltip("Cambio_2023_2024:Q", format=",.0f"), alt.Tooltip("Crecimiento_pct_2023_2024:Q", format=".2%")]
+        )
+
+        caja_exposicion(
+            "Interpretación",
+            "El cambio poblacional permite ver qué municipios están ganando o perdiendo población en las proyecciones. "
+            "Los aumentos más altos suelen aparecer en municipios con fuerte integración funcional con Bogotá, mayor oferta residencial o expansión urbana. "
+            "Esta lectura ayuda a complementar el análisis de mortalidad y fecundidad con la distribución territorial de la población."
+        )
