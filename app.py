@@ -175,18 +175,16 @@ def formatear_porcentaje(x):
     return f"{float(x) * 100:.2f}%"
 
 
-def archivo_disponible() -> str | None:
-    for ruta in RUTAS_ALTERNAS:
-        if ruta and Path(ruta).exists():
-            return ruta
-    return None
+def resolver_ruta(ruta: Path, nombre_modulo: str) -> str:
+    if ruta.exists():
+        return str(ruta)
 
-
-def archivo_disponible_fecundidad() -> str | None:
-    for ruta in RUTAS_ALTERNAS_FECUNDIDAD:
-        if ruta and Path(ruta).exists():
-            return ruta
-    return None
+    st.error(
+        f"No se encontró el archivo de {nombre_modulo}. "
+        f"Verifica que esté en la ruta esperada dentro del proyecto."
+    )
+    st.code(str(ruta))
+    st.stop()
 
 
 def limpiar_tabla_para_mostrar(df: pd.DataFrame) -> pd.DataFrame:
@@ -825,8 +823,8 @@ def chart_area_barras(df: pd.DataFrame, x: str, y: str, title: str, tooltip=None
 st.title("📊 Dashboard demográfico de Cundinamarca – 2024")
 st.caption("Presentado por: Lina Maria Galvis Barragan")
 
-ruta_excel = archivo_disponible()
-ruta_excel_fecundidad = archivo_disponible_fecundidad()
+ruta_excel = resolver_ruta(RUTA_EXCEL_MORTALIDAD, "mortalidad")
+ruta_excel_fecundidad = resolver_ruta(RUTA_EXCEL_FECUNDIDAD, "fecundidad")
 
 tab_mortalidad, tab_fecundidad = st.tabs(["⚰️ Mortalidad", "👶 Fecundidad"])
 
