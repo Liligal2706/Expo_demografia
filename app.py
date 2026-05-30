@@ -107,6 +107,34 @@ RUTA_CSV_MIGRACION = (
     / "cundinamarca_poblacion_area_2024_dane.csv"
 )
 
+RUTA_IMG_MIG_DN_2018 = (
+    BASE_DIR
+    / "Demografia"
+    / "Migracion"
+    / "Migracion_Dpto_Nacimiento_2018.png"
+)
+
+RUTA_IMG_MIG_FF_2018 = (
+    BASE_DIR
+    / "Demografia"
+    / "Migracion"
+    / "Migracion_fecha_fija_2018.png"
+)
+
+RUTA_IMG_MIG_DN_2005 = (
+    BASE_DIR
+    / "Demografia"
+    / "Migracion"
+    / "Migracion_Dpto_Nacimiento_2005.png"
+)
+
+RUTA_IMG_MIG_FF_2005 = (
+    BASE_DIR
+    / "Demografia"
+    / "Migracion"
+    / "Migracion_fecha_fija_2005.png"
+)
+
 # ============================================================
 # FUNCIONES AUXILIARES
 # ============================================================
@@ -930,11 +958,12 @@ st.caption("Presentado por: Lina Maria Galvis Barragan")
 
 ruta_excel = resolver_ruta(RUTA_EXCEL_MORTALIDAD, "mortalidad")
 ruta_excel_fecundidad = resolver_ruta(RUTA_EXCEL_FECUNDIDAD, "fecundidad")
-ruta_csv_migracion = resolver_ruta(RUTA_CSV_MIGRACION, "migración y distribución poblacional")
+ruta_csv_migracion = resolver_ruta(RUTA_CSV_MIGRACION, "estructura poblacional")
 
-tab_mortalidad, tab_fecundidad, tab_migracion = st.tabs([
+tab_mortalidad, tab_fecundidad, tab_estructura, tab_migracion = st.tabs([
     "⚰️ Mortalidad",
     "👶 Fecundidad",
+    "🏛️ Estructura",
     "🧭 Migración"
 ])
 
@@ -1997,123 +2026,124 @@ with tab_fecundidad:
                 )
 
 
-with tab_migracion:
-    st.header("🧭 Migración y distribución poblacional en Cundinamarca – 2024")
+
+with tab_estructura:
+    st.header("🏛️ Estructura poblacional de Cundinamarca – 2024")
 
     try:
         df_mig = cargar_migracion(ruta_csv_migracion)
         res_mig = resumen_migracion(df_mig)
-        st.success("Base de distribución poblacional 2024 cargada correctamente.")
+        st.success("Base de estructura poblacional 2024 cargada correctamente.")
     except Exception as e:
-        st.error("No fue posible cargar o interpretar la base de migración/distribución poblacional.")
+        st.error("No fue posible cargar o interpretar la base de estructura poblacional.")
         st.exception(e)
         st.stop()
 
-    subm1, subm2, subm3, subm4 = st.tabs([
-        "📘 Conceptos y fórmulas",
+    sube1, sube2, sube3, sube4 = st.tabs([
+        "👥 Pirámide poblacional",
         "🏙️ Distribución urbana/rural",
         "📊 Municipios urbanos y rurales",
         "📈 Cambio poblacional 2023-2024",
     ])
 
-    with subm1:
-        st.subheader("Conceptos básicos de migración")
+    with sube1:
+        st.subheader("Pirámide poblacional por edad y sexo")
 
         st.markdown("""
-        En demografía, la migración se entiende como el **cambio de residencia habitual** de una persona o grupo,
-        desde un lugar de origen hacia un lugar de destino, cruzando los límites de una división geográfica.
-        En este tablero no se usa una matriz origen-destino de migrantes, sino una base de población municipal por área
-        de residencia. Por eso, el módulo se concentra en la **distribución espacial de la población** y en el
-        **cambio poblacional observado entre 2023 y 2024**.
+        Esta sección se deja dentro de **Estructura** porque describe cómo se distribuye la población
+        de Cundinamarca por edad y sexo. No mide migración directamente; muestra la composición de la población
+        expuesta a los fenómenos demográficos.
         """)
 
-        bloque_formula(
-            titulo="Inmigrantes, emigrantes y saldo migratorio",
-            formula_latex=r"SM_i = I_i - E_i",
-            explicacion=(
-                "En una matriz de migración, la inmigración adiciona población a un territorio y la emigración "
-                "sustrae población. El saldo migratorio resume la diferencia entre llegadas y salidas."
-            ),
-            elementos=[
-                r"$I_i$: inmigrantes que llegan al territorio $i$ durante el periodo de estudio.",
-                r"$E_i$: emigrantes que salen del territorio $i$ durante el periodo de estudio.",
-                r"$SM_i$: saldo migratorio del territorio $i$.",
-                r"Si $SM_i > 0$, el territorio gana población por migración; si $SM_i < 0$, pierde población por migración."
-            ],
-            interpretacion=(
-                "Esta fórmula solo puede calcularse de forma directa cuando se conocen los inmigrantes y emigrantes. "
-                "Como la base disponible para 2024 no contiene flujos origen-destino, el tablero no inventa estos valores."
-            )
-        )
-
-        bloque_formula(
-            titulo="Migración bruta",
-            formula_latex=r"MB_i = I_i + E_i",
-            explicacion=(
-                "La migración bruta mide el volumen total de movimientos migratorios, sin importar si el territorio gana "
-                "o pierde población."
-            ),
-            elementos=[
-                r"$MB_i$: migración bruta del territorio $i$.",
-                r"$I_i$: total de inmigrantes.",
-                r"$E_i$: total de emigrantes.",
-            ],
-            interpretacion=(
-                "Mientras el saldo migratorio muestra la diferencia entre llegadas y salidas, la migración bruta muestra "
-                "la intensidad total del movimiento. Dos municipios pueden tener saldo bajo, pero alta movilidad si reciben "
-                "y expulsan mucha población al mismo tiempo."
-            )
-        )
-
-        bloque_formula(
-            titulo="Tasas de inmigración, emigración y migración neta",
-            formula_latex=r"T_{mig} = \frac{I_i - E_i}{\bar{P_i} \cdot t} \times 1000",
-            explicacion=(
-                "Las tasas migratorias relacionan los movimientos migratorios con la población media expuesta al riesgo "
-                "durante un periodo."
-            ),
-            elementos=[
-                r"$I_i$: inmigrantes del territorio $i$.",
-                r"$E_i$: emigrantes del territorio $i$.",
-                r"$\bar{P_i}$: población media del territorio durante el periodo.",
-                r"$t$: duración del intervalo observado.",
-                r"$1000$: expresa la tasa por cada mil habitantes."
-            ],
-            interpretacion=(
-                "Esta es la fórmula vista para una migración de fecha fija. Requiere saber dónde residía la población "
-                "en un momento anterior y dónde reside actualmente. En este tablero se muestra la fórmula, pero el indicador "
-                "no se calcula como migración real porque no se cuenta con la matriz de flujos migratorios."
-            )
-        )
-
-        bloque_formula(
-            titulo="Ecuación compensadora",
-            formula_latex=r"P(t+n) = P(t) + N - D + I - E",
-            explicacion=(
-                "La ecuación compensadora resume el cambio poblacional: una población aumenta o disminuye por nacimientos, "
-                "defunciones, inmigración y emigración."
-            ),
-            elementos=[
-                r"$P(t+n)$: población al final del periodo.",
-                r"$P(t)$: población al inicio del periodo.",
-                r"$N$: nacimientos.",
-                r"$D$: defunciones.",
-                r"$I - E$: saldo migratorio."
-            ],
-            interpretacion=(
-                "Si se despeja $I-E$, se puede aproximar el saldo migratorio. Sin embargo, esa estimación depende de la calidad "
-                "de los datos y no distingue por sí sola entre migración interna e internacional. Por eso aquí se presenta como "
-                "marco conceptual, no como cálculo definitivo de migración."
-            )
-        )
-
         explicacion_tabla(
-            "Según la metodología vista, para medir migración estrictamente se necesita información de lugar de residencia anterior "
-            "y lugar de residencia actual, o una matriz origen-destino. La base usada aquí permite analizar distribución territorial "
-            "urbana/rural y cambio poblacional, que son efectos espaciales relacionados con la dinámica poblacional."
+            "La pirámide se construye con las columnas PH y PM de la hoja TEM_Dpto_EyS 2024. "
+            "PH corresponde a la población masculina de cada grupo de edad y PM corresponde a la población femenina. "
+            "La base de la pirámide representa los grupos más jóvenes y la parte superior los grupos de mayor edad."
         )
 
-    with subm2:
+        if "tem_eys_sin_total" in globals() and not tem_eys_sin_total.empty and {"Edad_grupo", "PH", "PM"}.issubset(tem_eys_sin_total.columns):
+            piramide_base = tem_eys_sin_total[["Edad_grupo", "PH", "PM"]].copy()
+            piramide_base = piramide_base.dropna(subset=["Edad_grupo"])
+            piramide_base = piramide_base[
+                ~piramide_base["Edad_grupo"].astype(str).str.contains("Total|Totales", case=False, na=False)
+            ].copy()
+            piramide_base["orden"] = range(len(piramide_base))
+
+            piramide_long = piramide_base.melt(
+                id_vars=["Edad_grupo", "orden"],
+                value_vars=["PH", "PM"],
+                var_name="Sexo",
+                value_name="Poblacion"
+            )
+
+            piramide_long["Sexo"] = piramide_long["Sexo"].replace({
+                "PH": "Hombres",
+                "PM": "Mujeres"
+            })
+
+            piramide_long["Poblacion"] = pd.to_numeric(piramide_long["Poblacion"], errors="coerce")
+            piramide_long["Poblacion_grafico"] = np.where(
+                piramide_long["Sexo"].eq("Hombres"),
+                -piramide_long["Poblacion"],
+                piramide_long["Poblacion"]
+            )
+
+            piramide = (
+                alt.Chart(piramide_long)
+                .mark_bar()
+                .encode(
+                    y=alt.Y(
+                        "Edad_grupo:N",
+                        sort=alt.EncodingSortField(field="orden", order="descending"),
+                        title="Grupo de edad"
+                    ),
+                    x=alt.X(
+                        "Poblacion_grafico:Q",
+                        title="Población",
+                        axis=alt.Axis(labelExpr="format(abs(datum.value), ',.0f')")
+                    ),
+                    color=alt.Color(
+                        "Sexo:N",
+                        title="Sexo",
+                        scale=alt.Scale(
+                            domain=["Hombres", "Mujeres"],
+                            range=["#2563EB", "#DB2777"]
+                        )
+                    ),
+                    tooltip=[
+                        "Edad_grupo",
+                        "Sexo",
+                        alt.Tooltip("Poblacion:Q", title="Población", format=",.0f")
+                    ]
+                )
+                .properties(
+                    height=520,
+                    title="Pirámide poblacional de Cundinamarca 2024"
+                )
+            )
+
+            st.altair_chart(piramide, use_container_width=True)
+
+            total_hombres_piramide = piramide_base["PH"].sum()
+            total_mujeres_piramide = piramide_base["PM"].sum()
+            total_piramide = total_hombres_piramide + total_mujeres_piramide
+
+            cph, cpm, cpt = st.columns(3)
+            cph.metric("Población masculina", formatear_entero(total_hombres_piramide))
+            cpm.metric("Población femenina", formatear_entero(total_mujeres_piramide))
+            cpt.metric("Población total", formatear_entero(total_piramide))
+
+            caja_exposicion(
+                "Interpretación",
+                "La pirámide permite observar la estructura de la población por edades. "
+                "Esta lectura es importante porque los indicadores de mortalidad, fecundidad y migración se entienden mejor "
+                "cuando se conoce la composición por edad y sexo. Los grupos adultos mayores tienden a concentrar mayor mortalidad, "
+                "mientras que las edades jóvenes y adultas son claves para interpretar fecundidad y posibles movimientos migratorios."
+            )
+        else:
+            st.warning("No se encontraron las columnas PH y PM necesarias para construir la pirámide poblacional.")
+
+    with sube2:
         st.subheader("Distribución de la población por área: cabecera y rural")
 
         c1, c2, c3, c4 = st.columns(4)
@@ -2162,7 +2192,7 @@ with tab_migracion:
             "Esto indica que el departamento tiene una estructura mayoritariamente urbana, aunque conserva municipios con fuerte peso rural."
         )
 
-    with subm3:
+    with sube3:
         st.subheader("Municipios con mayor peso urbano y rural")
 
         top_urbanos = df_mig.sort_values("Pct_cabecera", ascending=False).head(10).copy()
@@ -2239,13 +2269,12 @@ with tab_migracion:
             "Un municipio puede ser muy rural en porcentaje, pero no necesariamente tener la mayor cantidad absoluta de población rural."
         )
 
-    with subm4:
+    with sube4:
         st.subheader("Cambio poblacional entre 2023 y 2024")
 
         st.markdown("""
-        Esta sección muestra el cambio poblacional municipal entre 2023 y 2024. Este cambio **no debe leerse automáticamente como migración neta**,
-        porque también puede estar afectado por nacimientos, defunciones y ajustes de proyección. Se incluye como aproximación descriptiva del
-        movimiento del volumen poblacional.
+        Esta sección muestra el cambio poblacional municipal entre 2023 y 2024. Este cambio no se presenta como migración,
+        sino como una descripción de la variación del volumen poblacional entre dos años.
         """)
 
         bloque_formula(
@@ -2260,21 +2289,6 @@ with tab_migracion:
             interpretacion=(
                 "Si el resultado es positivo, el municipio aumentó su población. Si es negativo, la redujo. "
                 "Este cálculo describe el cambio total, pero no separa cuánto corresponde a migración, natalidad o mortalidad."
-            )
-        )
-
-        bloque_formula(
-            titulo="Tasa de cambio poblacional",
-            formula_latex=r"TCP = \frac{P_{2024} - P_{2023}}{\bar{P}} \times 1000",
-            explicacion="La tasa de cambio poblacional expresa el cambio observado por cada mil habitantes.",
-            elementos=[
-                r"$P_{2024} - P_{2023}$: cambio absoluto de población.",
-                r"$\bar{P}$: población media entre 2023 y 2024.",
-                r"$1000$: permite expresar el resultado por cada mil habitantes.",
-            ],
-            interpretacion=(
-                "Esta tasa permite comparar municipios de diferente tamaño. Un cambio absoluto pequeño puede ser importante en un municipio pequeño, "
-                "mientras que el mismo cambio puede ser poco relevante en un municipio grande."
             )
         )
 
@@ -2312,8 +2326,125 @@ with tab_migracion:
 
         caja_exposicion(
             "Interpretación",
-            "El cambio poblacional permite identificar municipios que aumentan o reducen su volumen de población entre 2023 y 2024. "
-            "Sin embargo, siguiendo la metodología de migración, este indicador no equivale directamente a saldo migratorio, porque para ello se necesitaría "
-            "una matriz de origen-destino o datos explícitos de inmigrantes y emigrantes."
+            "El cambio poblacional permite identificar municipios que aumentan o reducen su volumen entre 2023 y 2024. "
+            "Esta sección se conserva dentro de Estructura porque describe distribución y volumen poblacional, no flujos migratorios de origen-destino."
         )
 
+
+with tab_migracion:
+    st.header("🧭 Migración interna: cuadros departamentales")
+
+    st.markdown("""
+    Esta pestaña se centra únicamente en los cuadros de migración solicitados. La lectura se basa en las medidas vistas en clase:
+    inmigrantes, emigrantes, migración neta, migración bruta, porcentajes de inmigración y emigración e índice de eficacia migratoria.
+    En cada imagen se resalta el departamento de **Cundinamarca**.
+    """)
+
+    submig1, submig2 = st.tabs([
+        "📘 Fórmulas de lectura",
+        "📄 Cuadros de migración"
+    ])
+
+    with submig1:
+        st.subheader("Fórmulas básicas para leer los cuadros")
+
+        bloque_formula(
+            titulo="Inmigrantes y emigrantes",
+            formula_latex=r"I_i = N_{\cdot i} - N_{ii} \qquad E_i = N_{i \cdot} - N_{ii}",
+            explicacion=(
+                "En una matriz de migración, los inmigrantes son quienes residen actualmente en un territorio pero nacieron "
+                "o residían antes en otro. Los emigrantes son quienes nacieron o residían antes en el territorio, pero actualmente viven fuera de él."
+            ),
+            elementos=[
+                r"$I_i$: inmigrantes del territorio $i$.",
+                r"$E_i$: emigrantes del territorio $i$.",
+                r"$N_{ii}$: no migrantes o población ubicada en la diagonal de la matriz.",
+                r"$N_{\cdot i}$: población residente actual en el territorio $i$.",
+                r"$N_{i \cdot}$: población nacida o residente anterior en el territorio $i$."
+            ],
+            interpretacion=(
+                "Estas columnas permiten saber si Cundinamarca recibe más población de la que expulsa, o si ocurre lo contrario."
+            )
+        )
+
+        bloque_formula(
+            titulo="Migración neta y migración bruta",
+            formula_latex=r"MN_i = I_i - E_i \qquad MB_i = I_i + E_i",
+            explicacion=(
+                "La migración neta muestra el saldo entre llegadas y salidas. La migración bruta muestra el volumen total "
+                "de movimientos, sin importar la dirección."
+            ),
+            elementos=[
+                r"$MN_i$: migración neta del territorio $i$.",
+                r"$MB_i$: migración bruta del territorio $i$.",
+                r"$I_i$: inmigrantes.",
+                r"$E_i$: emigrantes."
+            ],
+            interpretacion=(
+                "Si la migración neta es positiva, el territorio gana población por migración. Si es negativa, pierde población. "
+                "La migración bruta siempre es positiva porque suma entradas y salidas."
+            )
+        )
+
+        bloque_formula(
+            titulo="Porcentajes de inmigración, emigración y migración neta",
+            formula_latex=r"\%I_i = \frac{I_i}{N_{\cdot i}} \qquad \%E_i = \frac{E_i}{N_{i \cdot}} \qquad \%MN_i = \frac{MN_i}{N_{\cdot i}}",
+            explicacion=(
+                "Estas medidas relativas permiten comparar departamentos de distinto tamaño. No basta mirar valores absolutos, "
+                "porque un departamento grande casi siempre tendrá más migrantes en número total."
+            ),
+            elementos=[
+                r"$\%I_i$: proporción o porcentaje de inmigración.",
+                r"$\%E_i$: proporción o porcentaje de emigración.",
+                r"$\%MN_i$: proporción o porcentaje de migración neta.",
+                r"$N_{\cdot i}$: población residente actual.",
+                r"$N_{i \cdot}$: población nacida o residente anterior."
+            ],
+            interpretacion=(
+                "Estos porcentajes muestran la intensidad relativa del fenómeno migratorio en cada departamento."
+            )
+        )
+
+        bloque_formula(
+            titulo="Índice de eficacia migratoria",
+            formula_latex=r"IEM_i = \frac{MN_i}{MB_i}",
+            explicacion=(
+                "El índice de eficacia migratoria relaciona el saldo migratorio con el volumen total de movimientos."
+            ),
+            elementos=[
+                r"$IEM_i$: índice de eficacia migratoria.",
+                r"$MN_i$: migración neta.",
+                r"$MB_i$: migración bruta."
+            ],
+            interpretacion=(
+                "Si el índice es positivo, predominan las entradas. Si es negativo, predominan las salidas. "
+                "Si está cerca de cero, hay mucha movilidad pero con saldo equilibrado."
+            )
+        )
+
+    with submig2:
+        st.subheader("Cuadros solicitados")
+
+        cuadros = [
+            ("Migración Dpto Nacimiento 2018", RUTA_IMG_MIG_DN_2018),
+            ("Migración fecha fija 2018", RUTA_IMG_MIG_FF_2018),
+            ("Migración Dpto Nacimiento 2005", RUTA_IMG_MIG_DN_2005),
+            ("Migración fecha fija 2005", RUTA_IMG_MIG_FF_2005),
+        ]
+
+        for titulo, ruta_img in cuadros:
+            st.markdown(f"### {titulo}")
+
+            if ruta_img.exists():
+                st.image(str(ruta_img), caption=f"{titulo} – Cundinamarca resaltado", use_container_width=True)
+            else:
+                st.error(f"No se encontró la imagen: {ruta_img}")
+                st.info("Guarda la imagen correspondiente dentro de la carpeta Demografia/Migracion con el nombre indicado.")
+
+            caja_exposicion(
+                "Interpretación",
+                "En este cuadro se debe leer la fila resaltada de **Cundinamarca**. "
+                "La comparación clave es entre inmigrantes y emigrantes: si los inmigrantes son mayores, la migración neta es positiva; "
+                "si los emigrantes son mayores, la migración neta es negativa. La migración bruta muestra el volumen total de movilidad, "
+                "mientras que el índice de eficacia migratoria resume si el departamento actúa principalmente como receptor o expulsor de población."
+            )
